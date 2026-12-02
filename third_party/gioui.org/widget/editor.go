@@ -25,6 +25,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
+	"gioui.org/op/paint"
 	"gioui.org/text"
 	"gioui.org/unit"
 )
@@ -66,6 +67,9 @@ type Editor struct {
 	Filter string
 	// WrapPolicy configures how displayed text will be broken into lines.
 	WrapPolicy text.WrapPolicy
+	// PaintSelectionWhenUnfocused controls whether the selection is highlighted
+	// even when the editor does not have focus.
+	PaintSelectionWhenUnfocused bool
 
 	buffer *editBuffer
 	// scratch is a byte buffer that is reused to efficiently read portions of text
@@ -104,11 +108,16 @@ type offEntry struct {
 
 type imeState struct {
 	selection struct {
-		rng   key.Range
-		caret key.Caret
+		rng               key.Range
+		caret             key.Caret
+		compositionBounds image.Rectangle
 	}
-	snippet    key.Snippet
-	start, end int
+	snippet     key.Snippet
+	composition key.Range
+	lastCompose key.Range
+	textVersion uint64
+	scrollOff   image.Point
+	start, end  int
 }
 
 type maskReader struct {
@@ -381,10 +390,10 @@ func (e *Editor) processKey(gtx layout.Context) (EditorEvent, bool) {
 		key.Filter{Focus: e, Name: key.NameEnd, Optional: key.ModShortcut | key.ModShift},
 		key.Filter{Focus: e, Name: key.NamePageDown, Optional: key.ModShift},
 		key.Filter{Focus: e, Name: key.NamePageUp, Optional: key.ModShift},
-		condFilter(!atBeginning, key.Filter{Focus: e, Name: key.NameLeftArrow, Optional: key.ModShortcutAlt | key.ModShift}),
-		condFilter(!atBeginning, key.Filter{Focus: e, Name: key.NameUpArrow, Optional: key.ModShortcutAlt | key.ModShift}),
-		condFilter(!atEnd, key.Filter{Focus: e, Name: key.NameRightArrow, Optional: key.ModShortcutAlt | key.ModShift}),
-		condFilter(!atEnd, key.Filter{Focus: e, Name: key.NameDownArrow, Optional: key.ModShortcutAlt | key.ModShift}),
+		key.Filter{Focus: e, Name: key.NameLeftArrow, Optional: key.ModShortcutAlt | key.ModShift | key.ModCtrl},
+		key.Filter{Focus: e, Name: key.NameUpArrow, Optional: key.ModShortcutAlt | key.ModShift | key.ModCtrl},
+		key.Filter{Focus: e, Name: key.NameRightArrow, Optional: key.ModShortcutAlt | key.ModShift | key.ModCtrl},
+		key.Filter{Focus: e, Name: key.NameDownArrow, Optional: key.ModShortcutAlt | key.ModShift | key.ModCtrl},
 	}
 	// adjust keeps track of runes dropped because of MaxLen.
 	var adjust int
@@ -398,9 +407,12 @@ func (e *Editor) processKey(gtx layout.Context) (EditorEvent, bool) {
 		case key.FocusEvent:
 			// Reset IME state.
 			e.ime.imeState = imeState{}
+			e.ime.composition = key.Range{Start: -1, End: -1}
 			if ke.Focus && !e.ReadOnly {
 				gtx.Execute(key.SoftKeyboardCmd{Show: true})
 			}
+		case key.CompositionEvent:
+			e.ime.composition = key.Range(ke)
 		case key.Event:
 			if !gtx.Focused(e) || ke.State != key.Press {
 				break
@@ -489,6 +501,20 @@ func (e *Editor) command(gtx layout.Context, k key.Event) (EditorEvent, bool) {
 	selAct := selectionClear
 	if k.Modifiers.Contain(key.ModShift) {
 		selAct = selectionExtend
+	}
+	if k.Modifiers.Contain(key.ModCtrl) {
+		switch k.Name {
+		case key.NameLeftArrow:
+			if selAct == selectionClear {
+				e.text.ClearSelection()
+			}
+			e.text.MoveWord(-1*direction, selAct)
+		case key.NameRightArrow:
+			if selAct == selectionClear {
+				e.text.ClearSelection()
+			}
+			e.text.MoveWord(1*direction, selAct)
+		}
 	}
 	if k.Modifiers.Contain(key.ModShortcut) {
 		switch k.Name {
@@ -620,26 +646,47 @@ func (e *Editor) initBuffer() {
 func (e *Editor) Update(gtx layout.Context) (EditorEvent, bool) {
 	e.initBuffer()
 	event, ok := e.processEvents(gtx)
-	// Notify IME of selection if it changed.
-	newSel := e.ime.selection
+	e.updateIMEState(gtx)
+
+	e.updateSnippet(gtx, e.ime.start, e.ime.end)
+	return event, ok
+}
+
+func (e *Editor) updateIMEState(gtx layout.Context) {
 	start, end := e.text.Selection()
-	newSel.rng = key.Range{
+	rng := key.Range{
 		Start: start,
 		End:   end,
 	}
+	scrollOff := e.text.ScrollOff()
+	if rng == e.ime.selection.rng &&
+		e.ime.composition == e.ime.lastCompose &&
+		e.text.version == e.ime.textVersion &&
+		scrollOff == e.ime.scrollOff {
+		return
+	}
+	e.ime.lastCompose = e.ime.composition
+	e.ime.textVersion = e.text.version
+	e.ime.scrollOff = scrollOff
+
+	newSel := e.ime.selection
+	newSel.rng = rng
 	caretPos, carAsc, carDesc := e.text.CaretInfo()
 	newSel.caret = key.Caret{
 		Pos:     layout.FPt(caretPos),
 		Ascent:  float32(carAsc),
 		Descent: float32(carDesc),
 	}
+	newSel.compositionBounds = e.compositionBounds()
 	if newSel != e.ime.selection {
 		e.ime.selection = newSel
-		gtx.Execute(key.SelectionCmd{Tag: e, Range: newSel.rng, Caret: newSel.caret})
+		gtx.Execute(key.SelectionCmd{
+			Tag:               e,
+			Range:             newSel.rng,
+			Caret:             newSel.caret,
+			CompositionBounds: newSel.compositionBounds,
+		})
 	}
-
-	e.updateSnippet(gtx, e.ime.start, e.ime.end)
-	return event, ok
 }
 
 // Layout lays out the editor using the provided textMaterial as the paint material
@@ -708,6 +755,7 @@ func (e *Editor) layout(gtx layout.Context, textMaterial, selectMaterial op.Call
 		e.scrollCaret = false
 		e.text.ScrollToCaret()
 	}
+	e.updateIMEState(gtx)
 	visibleDims := e.text.Dimensions()
 
 	defer clip.Rect(image.Rectangle{Max: visibleDims.Size}).Push(gtx.Ops).Pop()
@@ -735,6 +783,7 @@ func (e *Editor) layout(gtx layout.Context, textMaterial, selectMaterial op.Call
 	if e.Len() > 0 {
 		e.paintSelection(gtx, selectMaterial)
 		e.paintText(gtx, textMaterial)
+		e.paintComposition(gtx, textMaterial)
 	}
 	if gtx.Enabled() {
 		e.paintCaret(gtx, textMaterial)
@@ -746,7 +795,7 @@ func (e *Editor) layout(gtx layout.Context, textMaterial, selectMaterial op.Call
 // material to set the painting material for the selection.
 func (e *Editor) paintSelection(gtx layout.Context, material op.CallOp) {
 	e.initBuffer()
-	if !gtx.Focused(e) {
+	if !gtx.Focused(e) && !e.PaintSelectionWhenUnfocused {
 		return
 	}
 	e.text.PaintSelection(gtx, material)
@@ -757,6 +806,51 @@ func (e *Editor) paintSelection(gtx layout.Context, material op.CallOp) {
 func (e *Editor) paintText(gtx layout.Context, material op.CallOp) {
 	e.initBuffer()
 	e.text.PaintText(gtx, material)
+}
+
+func (e *Editor) paintComposition(gtx layout.Context, material op.CallOp) {
+	e.initBuffer()
+	r := e.ime.composition
+	if r.Start == -1 || r.Start == r.End {
+		return
+	}
+	e.text.regions = e.text.Regions(r.Start, r.End, e.text.regions)
+	thickness := max(gtx.Dp(unit.Dp(1)), 1)
+	for _, region := range e.text.regions {
+		y := region.Bounds.Max.Y - max(region.Baseline/3, thickness)
+		underline := image.Rect(region.Bounds.Min.X, y, region.Bounds.Max.X, y+thickness)
+		underline = underline.Intersect(image.Rectangle{Max: e.text.viewSize})
+		if underline.Empty() {
+			continue
+		}
+		stack := clip.Rect(underline).Push(gtx.Ops)
+		material.Add(gtx.Ops)
+		paint.PaintOp{}.Add(gtx.Ops)
+		stack.Pop()
+	}
+}
+
+// compositionBounds returns the part of the composing text visible in the editor.
+func (e *Editor) compositionBounds() image.Rectangle {
+	r := e.ime.composition
+	if r.Start == -1 || r.Start == r.End {
+		return image.Rectangle{}
+	}
+	e.text.regions = e.text.Regions(r.Start, r.End, e.text.regions)
+	visible := image.Rectangle{Max: e.text.viewSize}
+	var bounds image.Rectangle
+	for _, region := range e.text.regions {
+		r := region.Bounds.Intersect(visible)
+		if r.Empty() {
+			continue
+		}
+		if bounds.Empty() {
+			bounds = r
+		} else {
+			bounds = bounds.Union(r)
+		}
+	}
+	return bounds
 }
 
 // paintCaret paints the text glyphs using the provided material to set the fill material

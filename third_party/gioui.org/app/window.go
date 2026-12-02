@@ -115,6 +115,7 @@ type eventSummary struct {
 	view         *ViewEvent
 	frame        *frameEvent
 	framePending bool
+	closing      *ClosingEvent
 	destroy      *DestroyEvent
 }
 
@@ -439,6 +440,7 @@ func (c *callbacks) EditorState() editorState {
 
 func (c *callbacks) SetComposingRegion(r key.Range) {
 	c.w.imeState.compose = r
+	c.w.driver.ProcessEvent(key.CompositionEvent(r))
 }
 
 func (c *callbacks) EditorInsert(text string) {
@@ -578,6 +580,10 @@ func (w *Window) nextEvent() (event.Event, bool) {
 		e := *s.view
 		s.view = nil
 		return e, true
+	case s.closing != nil:
+		e := s.closing
+		s.closing = nil
+		return e, true
 	case s.destroy != nil:
 		e := *s.destroy
 		// Clear pending events after DestroyEvent is delivered.
@@ -653,6 +659,8 @@ func (w *Window) processEvent(e event.Event) bool {
 			<-q
 		}
 		w.coalesced.destroy = &e2
+	case *ClosingEvent:
+		w.coalesced.closing = e2
 	case ViewEvent:
 		if !e2.Valid() && w.gpu != nil {
 			w.ctx.Lock()
@@ -668,6 +676,9 @@ func (w *Window) processEvent(e event.Event) bool {
 		e2.Config = w.effectiveConfig()
 		w.coalesced.cfg = &e2
 		if f := w.decorations.Config.Focused; f != wasFocused {
+			if !f {
+				w.queue.Queue(pointer.Event{Kind: pointer.Cancel})
+			}
 			w.queue.Queue(key.FocusEvent{Focus: f})
 		}
 		t, handled := w.queue.WakeupTime()
@@ -971,7 +982,7 @@ func Decorated(enabled bool) Option {
 
 // TopMost windows will be rendered above all other non-top-most windows.
 //
-// TopMost windows are only supported on MacOS currently.
+// TopMost windows are supported on macOS, Windows.
 func TopMost(enabled bool) Option {
 	return func(_ unit.Metric, cnf *Config) {
 		cnf.TopMost = enabled

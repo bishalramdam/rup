@@ -1,8 +1,8 @@
 # Patched third-party code
 
-## gioui.org (Gio v0.10.0)
+## gioui.org (Gio v0.10.3)
 
-`gioui.org/` is an unmodified copy of Gio v0.10.0 (MIT / Unlicense, see
+`gioui.org/` is an unmodified copy of Gio v0.10.3 (MIT / Unlicense, see
 its `LICENSE`) except for the change below. `go.mod` uses it through
 `replace gioui.org => ./third_party/gioui.org`.
 
