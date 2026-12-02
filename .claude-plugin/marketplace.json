@@ -1,0 +1,16 @@
+{
+  "name": "rup",
+  "owner": {
+    "name": "Bishal Ramdam"
+  },
+  "metadata": {
+    "description": "रूप: build Nepali-language apps (desktop + Android) with the रत्न language."
+  },
+  "plugins": [
+    {
+      "name": "rup",
+      "source": "./agent-plugin",
+      "description": "Build apps in रूप, the Flutter-like UI framework for the Nepali-language रत्न (desktop window + Android APK)."
+    }
+  ]
+}

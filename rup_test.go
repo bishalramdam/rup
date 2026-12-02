@@ -5,7 +5,6 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -86,26 +85,6 @@ func tap(t *testing.T, a *App, label string) {
 	frame(a) // makes sure the button's state exists
 	rend(a).clicks[path].Click()
 	frame(a)
-}
-
-func findButton(n api.Object, label, path string) (string, bool) {
-	h, ok := n.(*api.Hash)
-	if !ok {
-		return "", false
-	}
-	if kindOf(h) == kButton && str(h, keyValue) == label {
-		return path, true
-	}
-	if kids := children(h); kids != nil {
-		for i, k := range kids {
-			if p, ok := findButton(k, label, path+"/"+strconv.Itoa(i)); ok {
-				return p, true
-			}
-		}
-	} else if k, ok := get(h, keyKids); ok {
-		return findButton(k, label, path+"/0")
-	}
-	return "", false
 }
 
 // texts lists every पाठ in the tree, in order.
@@ -228,27 +207,6 @@ func shot(t *testing.T, a *App, file string) {
 	}
 }
 
-// findKind returns the path and node of the first widget of a kind.
-func findKind(n api.Object, kind, path string) (string, *api.Hash) {
-	h, ok := n.(*api.Hash)
-	if !ok {
-		return "", nil
-	}
-	if kindOf(h) == kind {
-		return path, h
-	}
-	if kids := children(h); kids != nil {
-		for i, k := range kids {
-			if p, f := findKind(k, kind, path+"/"+strconv.Itoa(i)); f != nil {
-				return p, f
-			}
-		}
-	} else if k, ok := get(h, keyKids); ok {
-		return findKind(k, kind, path+"/0")
-	}
-	return "", nil
-}
-
 // A controlled इनपुट shows the state's text, so the app can clear it.
 func TestControlledInput(t *testing.T) {
 	a := open(t, readExample(t, "किनमेल.ra"))
@@ -272,5 +230,29 @@ func TestControlledInput(t *testing.T) {
 	}
 	if got := strings.Join(texts(a.tree), " | "); !strings.Contains(got, "४. चिनी") {
 		t.Fatalf("list: %s", got)
+	}
+}
+
+// The headless API behind `ratna-rup check` and `shot`, used by agents.
+func TestHeadlessCheck(t *testing.T) {
+	freshStore()
+	h, code := OpenHeadless(readExample(t, "किनमेल.ra"), "")
+	if code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	if err := h.Type("नयाँ सामान", "चिनी"); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Tap("थप्नुहोस्"); err != nil {
+		t.Fatal(err)
+	}
+	out := h.Outline()
+	for _, want := range []string{`पाठ "४. चिनी"`, `इनपुट संकेत="नयाँ सामान" पाठ=""`, `पाठ "जम्मा ४ सामान"`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("outline lacks %s:\n%s", want, out)
+		}
+	}
+	if err := h.Tap("नभएको"); err == nil || !strings.Contains(err.Error(), `"थप्नुहोस्"`) {
+		t.Errorf("a missing button should list the real ones, got %v", err)
 	}
 }

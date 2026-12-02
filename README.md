@@ -39,23 +39,14 @@ Keep the state in a शब्दकोश (`अवस्था.गन्ती +
 
 ## Widgets
 
-| Widget | Flutter | What it does |
-|---|---|---|
-| `पाठ(मान)`, `पाठ(मान, शैली)` | `Text` | text. शैली: `आकार` (size), `रङ` (colour), `मोटो` (bold), `बीचमा` (centred) |
-| `बटन(लेबल, काम)` | `ElevatedButton` | a button; `काम()` runs on tap |
-| `इनपुट(संकेत, काम)`, `इनपुट(संकेत, काम, पाठ)` | `TextField` | a one-line text field; `काम(पाठ)` runs after every change. With `पाठ` it always shows that text: keep it in the state, and set it to `""` to clear the field |
-| `ठाडो([…])`, `ठाडो([…], शैली)` | `Column` | children top to bottom. शैली `{मिलान: "सुरु" \| "बीच" \| "अन्त्य"}` |
-| `तेर्सो([…])`, `तेर्सो([…], शैली)` | `Row` | children left to right |
-| `स्क्रोल([…])` | `ListView` | a column that scrolls |
-| `केन्द्र(विजेट)` | `Center` | centres its child |
-| `फैलिने(विजेट)` | `Expanded` | inside ठाडो/तेर्सो: takes the space that is left |
-| `ठाउँ(नाप)` | `SizedBox` | empty space, नाप dp |
-| `किनारा(नाप, विजेट)` | `Padding` | space around the child |
-| `बाकस(शैली, विजेट)` | `Container` | a box. शैली: `पृष्ठभूमि` (background), `भित्र` (padding), `गोलाइ` (corner radius) |
-| `चलाउ(शीर्षक, दृश्य)` | `runApp` | opens the app; returns when it closes |
+12 widgets, each matching a Flutter one: पाठ (Text), बटन (Button), इनपुट
+(TextField), ठाडो/तेर्सो (Column/Row), स्क्रोल (ListView), केन्द्र
+(Center), फैलिने (Expanded), ठाउँ (SizedBox), किनारा (Padding), बाकस
+(Container), चलाउ (runApp).
 
-Colours: `"#1976d2"`, or a Nepali name: कालो, सेतो, रातो, हरियो, निलो,
-पहेंलो, सुन्तला, बैजनी, गुलाबी, खैरो, खरानी.
+The full reference (arguments, style keys, colours, layout habits) is
+[`agent-plugin/skills/rup-app/reference/widgets.md`](agent-plugin/skills/rup-app/reference/widgets.md).
+It serves people and coding agents alike.
 
 ## Platform modules
 
@@ -74,6 +65,25 @@ shows how. Data lives in the app's private folder on Android, and in
 If a handler or `दृश्य` fails, the app shows the error on a red screen, like
 Flutter's error screen. If `दृश्य` fails before the window opens, the
 program stops with the error, like any रत्न program.
+
+## Build apps with a coding agent
+
+This repository is also a Claude Code plugin marketplace. The `rup` plugin
+teaches an agent रत्न, the widgets, and a headless check loop:
+
+```
+/plugin marketplace add bishalramdam/rup
+/plugin install rup@rup
+```
+
+Then ask, for example, "make a रूप app for tracking daily expenses". The
+agent writes the `.ra` file, runs it without a window, taps through it,
+and looks at screenshots:
+
+```sh
+ratna-rup check app.ra --type "संकेत=पाठ" --tap "बटन"   # the widget tree as text
+ratna-rup shot  app.ra screen.png [actions…]           # the screen as a PNG
+```
 
 ## Run it
 

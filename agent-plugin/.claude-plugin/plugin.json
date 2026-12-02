@@ -1,0 +1,10 @@
+{
+  "name": "rup",
+  "version": "0.1.0",
+  "description": "Build apps in रूप, the Flutter-like UI framework for the Nepali-language रत्न: write the .ra app, check and screenshot it without a window, and build an Android APK.",
+  "author": {
+    "name": "Bishal Ramdam"
+  },
+  "repository": "https://github.com/bishalramdam/rup",
+  "keywords": ["ratna", "rup", "nepali", "android", "ui", "gio"]
+}

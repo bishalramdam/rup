@@ -91,6 +91,7 @@ How the code maps onto the model:
  app.go        App: rebuild, handle, settle, Post (the queue)     ┘ independent
  render_gio.go one renderer of the tree (Gio, draws pixels)       ← path D = a sibling file
  window.go     the Gio window loop, on the रत्न goroutine
+ headless.go   the same app without a window: check/shot for agents and tests
  store.go      भण्डार: a platform module (layer 1)
 ```
 
