@@ -40,6 +40,9 @@ var notoDevanagari []byte
 // text field to another position, it gets the state of that position.
 type gioRenderer struct {
 	a       *App
+	bg      color.NRGBA
+	checks  map[string]*widget.Bool
+	floats  map[string]*widget.Float
 	th      *material.Theme
 	clicks  map[string]*widget.Clickable
 	editors map[string]*widget.Editor
@@ -55,13 +58,17 @@ func newGioRenderer(a *App) *gioRenderer {
 	th.Face = faces[0].Font.Typeface
 	th.Shaper = text.NewShaper(text.NoSystemFonts(), text.WithCollection(append(faces, gofont.Collection()...)))
 	th.TextSize = 18
-	return &gioRenderer{
+	r := &gioRenderer{
 		a:       a,
+		checks:  map[string]*widget.Bool{},
+		floats:  map[string]*widget.Float{},
 		th:      th,
 		clicks:  map[string]*widget.Clickable{},
 		editors: map[string]*widget.Editor{},
 		lists:   map[string]*widget.List{},
 	}
+	r.applyTheme()
+	return r
 }
 
 // Frame draws one frame on the रत्न goroutine. It reports whether the
@@ -70,7 +77,7 @@ func (r *gioRenderer) Frame(gtx layout.Context) bool {
 	a := r.a
 	a.runPosted() // events from other threads (rule 2)
 	a.settle()
-	paint.Fill(gtx.Ops, white)
+	paint.Fill(gtx.Ops, r.bg)
 	if a.err != nil {
 		r.drawError(gtx)
 	} else {
@@ -121,27 +128,95 @@ func (r *gioRenderer) draw(gtx layout.Context, n api.Object, path string) layout
 					l.Alignment = text.Middle
 				}
 			}
+			if v, ok := get(s, "दायाँ"); ok && isTrue(v) {
+				return alignEnd(gtx, l)
+			}
 		}
 		return l.Layout(gtx)
 
-	case kButton:
-		cl := r.clicks[path]
-		if cl == nil {
-			cl = new(widget.Clickable)
-			r.clicks[path] = cl
+	case kIcon:
+		return r.drawIcon(gtx, h)
+
+	case kTabs:
+		return r.drawTabs(gtx, h, path)
+
+	case kSlider:
+		return r.drawSlider(gtx, h, path)
+
+	case kLayer:
+		return r.drawLayer(gtx, h, path)
+
+	case kBar:
+		v := num(h, keySize)
+		if v < 0 {
+			v = 0
+		} else if v > 1 {
+			v = 1
 		}
-		if fn, ok := get(h, keyOn); ok {
-			for cl.Clicked(gtx) {
-				r.a.handle(fn)
+		pb := material.ProgressBar(th, v)
+		pb.Height, pb.Radius = 8, 4
+		if s, ok := style(h); ok {
+			if c, ok := get(s, "रङ"); ok {
+				if col, ok := parseColor(api.Display(c)); ok {
+					pb.Color = col
+				}
+			}
+			if hv, ok := get(s, "उचाइ"); ok {
+				if f, ok := number(hv); ok {
+					pb.Height, pb.Radius = unit.Dp(f), unit.Dp(f/2)
+				}
 			}
 		}
-		return material.Button(th, cl, str(h, keyValue)).Layout(gtx)
+		gtx.Constraints.Min.X = gtx.Constraints.Max.X // full width
+		return pb.Layout(gtx)
+
+	case kCheck:
+		if styleText(h, "किसिम") == "एक" {
+			return r.drawRadio(gtx, h, path)
+		}
+		b := r.checks[path]
+		if b == nil {
+			b = new(widget.Bool)
+			r.checks[path] = b
+		}
+		v, _ := get(h, keyText)
+		b.Value = isTrue(v) // controlled: the tree decides
+		if b.Update(gtx) {  // tapped: b.Value is now the new value
+			if fn, ok := get(h, keyOn); ok {
+				r.a.handle(fn, &api.Boolean{Value: b.Value})
+			}
+		}
+		cb := material.CheckBox(th, b, str(h, keyValue))
+		cb.IconColor = r.accent()
+		cb.TextSize = 15
+		return cb.Layout(gtx)
+
+	case kButton:
+		if _, ok := style(h); !ok { // the classic button, as before
+			cl := r.clickable(path)
+			if fn, ok := get(h, keyOn); ok {
+				for cl.Clicked(gtx) {
+					r.a.handle(fn)
+				}
+			}
+			return material.Button(th, cl, str(h, keyValue)).Layout(gtx)
+		}
+		return r.drawButton(gtx, h, path)
 
 	case kInput:
 		ed := r.editors[path]
 		if ed == nil {
 			ed = &widget.Editor{SingleLine: true}
 			r.editors[path] = ed
+		}
+		ed.SingleLine, ed.Mask = true, 0
+		if s, ok := style(h); ok {
+			if v, ok := get(s, "धेरै_लाइन"); ok && isTrue(v) {
+				ed.SingleLine = false
+			}
+			if v, ok := get(s, "गोप्य"); ok && isTrue(v) {
+				ed.Mask = '•'
+			}
 		}
 		// A controlled field shows what the tree says. Only a real
 		// difference is written back, so typing (and an IME's composing
@@ -166,6 +241,19 @@ func (r *gioRenderer) draw(gtx layout.Context, n api.Object, path string) layout
 			}
 		}
 		e := material.Editor(th, ed, str(h, keyValue))
+		if s, ok := style(h); ok {
+			if v, ok := get(s, "आकार"); ok {
+				if f, ok := number(v); ok {
+					e.TextSize = unit.Sp(f)
+				}
+			}
+			e.HintColor = mutedColor
+			if styleTrue(h, "रेखा_बिना") { // inside another box (a chat bar): no frame of its own
+				gtx.Constraints.Min.X = gtx.Constraints.Max.X
+				return layout.Inset{Top: 12, Bottom: 12, Left: 4, Right: 4}.Layout(gtx, e.Layout)
+			}
+			return r.field(gtx, ed, e) // styled fields: rounded, focus colour
+		}
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X // a text field fills the width, like Flutter's TextField
 		return outline(gtx, func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X - gtx.Dp(20)
@@ -208,9 +296,16 @@ func (r *gioRenderer) draw(gtx layout.Context, n api.Object, path string) layout
 			l = &widget.List{List: layout.List{Axis: layout.Vertical}}
 			r.lists[path] = l
 		}
+		// {अन्त्यमा: सही}: start at the end and stay there as items arrive
+		// (chat). Scrolling up lets the user read back.
+		l.List.ScrollToEnd = styleTrue(h, "अन्त्यमा")
 		kids := children(h)
 		ls := material.List(th, l)
-		ls.AnchorStrategy = material.Overlay // the scrollbar floats over the rows, so they are full width
+		ls.AnchorStrategy = material.Overlay                        // the scrollbar floats over the rows, so they are full width
+		ls.Indicator.MinorWidth, ls.Indicator.CornerRadius = 3, 1.5 // thin and faint: a hint, not a bar
+		ls.Indicator.Color = color.NRGBA{R: 0x6B, G: 0x77, B: 0x85, A: 0x50}
+		ls.Indicator.HoverColor = color.NRGBA{R: 0x6B, G: 0x77, B: 0x85, A: 0x90}
+		ls.Track.Color = color.NRGBA{}
 		return ls.Layout(gtx, len(kids), func(gtx layout.Context, i int) layout.Dimensions {
 			return r.draw(gtx, kids[i], path+"/"+strconv.Itoa(i))
 		})
@@ -232,6 +327,9 @@ func (r *gioRenderer) draw(gtx layout.Context, n api.Object, path string) layout
 		return layout.UniformInset(unit.Dp(num(h, keySize))).Layout(gtx, r.child(h, path))
 
 	case kBox:
+		if styleText(h, "रेखा") != "" || styleText(h, "बायाँ_रेखा") != "" || styleNum(h, "चौडाइ", 0) > 0 {
+			return r.drawBox(gtx, h, path)
+		}
 		bg, pad, radius := color.NRGBA{}, float32(0), float32(0)
 		if s, ok := style(h); ok {
 			if v, ok := get(s, "पृष्ठभूमि"); ok {
@@ -277,6 +375,11 @@ func outline(gtx layout.Context, w layout.Widget) layout.Dimensions {
 		}),
 		layout.Stacked(w),
 	)
+}
+
+func isTrue(v api.Object) bool {
+	b, ok := v.(*api.Boolean)
+	return ok && b.Value
 }
 
 func children(h *api.Hash) []api.Object {

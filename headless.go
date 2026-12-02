@@ -81,14 +81,22 @@ func (h *Headless) context(ops *op.Ops, scale float32) layout.Context {
 	return gtx
 }
 
-// Frame lays the app out once (running any handlers that are due), and
-// repeats while the tree keeps changing.
+// Frame lays the app out (running any handlers that are due), repeats
+// while the tree keeps changing, and waits for network requests (जाल) to
+// answer, up to two minutes, like a user waiting for the screen to settle.
 func (h *Headless) Frame() {
-	for i := 0; i < 5; i++ {
-		var ops op.Ops
-		if !h.r.Frame(h.context(&ops, 1)) {
+	deadline := time.Now().Add(2 * time.Minute)
+	for {
+		for i := 0; i < 5; i++ {
+			var ops op.Ops
+			if !h.r.Frame(h.context(&ops, 1)) {
+				break
+			}
+		}
+		if inflight.Load() == 0 || time.Now().After(deadline) {
 			return
 		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }
 
@@ -96,6 +104,25 @@ func (h *Headless) Frame() {
 func (h *Headless) Tap(label string) error {
 	path, ok := findButton(h.App.tree, label, "r")
 	if !ok {
+		if tabs, i := findTab(h.App.tree, label); tabs != nil { // a tab: open it
+			if fn, ok := get(tabs, keyOn); ok {
+				h.App.handle(fn, &api.Integer{Value: int64(i)})
+			}
+			h.Frame()
+			return nil
+		}
+		if _, box := findCheck(h.App.tree, label, "r"); box != nil { // a छनोट: toggle it
+			v, _ := get(box, keyText)
+			next := !isTrue(v)
+			if styleText(box, "किसिम") == "एक" {
+				next = true // a radio is chosen, never un-chosen
+			}
+			if fn, ok := get(box, keyOn); ok {
+				h.App.handle(fn, &api.Boolean{Value: next})
+			}
+			h.Frame()
+			return nil
+		}
 		return fmt.Errorf("बटन %q भेटिएन (भएका बटन: %s)", label, strings.Join(buttonLabels(h.App.tree), ", "))
 	}
 	h.Frame()
@@ -141,6 +168,27 @@ func (h *Headless) Image() (*image.RGBA, error) {
 	return img, nil
 }
 
+// Secret reports whether the इनपुट with this hint hides its text
+// ({गोप्य: सही}), so logs must not show what is typed into it.
+func (h *Headless) Secret(hint string) bool {
+	_, field := findInput(h.App.tree, hint, "r")
+	if field == nil {
+		return false
+	}
+	if s, ok := style(field); ok {
+		if g, ok := get(s, "गोप्य"); ok {
+			return isTrue(g)
+		}
+	}
+	return false
+}
+
+// HasInput reports whether an इनपुट with this hint is on screen.
+func (h *Headless) HasInput(hint string) bool {
+	_, field := findInput(h.App.tree, hint, "r")
+	return field != nil
+}
+
 // Screenshot saves Image as a PNG file.
 func (h *Headless) Screenshot(file string) error {
 	img, err := h.Image()
@@ -184,12 +232,64 @@ func writeOutline(b *strings.Builder, n api.Object, depth int) {
 	kind := kindOf(h)
 	b.WriteString(kind)
 	switch kind {
-	case kText, kButton:
+	case kText:
 		fmt.Fprintf(b, " %q", str(h, keyValue))
+	case kButton:
+		fmt.Fprintf(b, " %q", str(h, keyValue))
+		if s, ok := style(h); ok {
+			kind := "मुख्य"
+			if v, ok := get(s, "किसिम"); ok {
+				kind = api.Display(v)
+			}
+			if v, ok := get(s, "प्रतीक"); ok {
+				kind += ", " + api.Display(v)
+			}
+			fmt.Fprintf(b, " [%s]", kind)
+		}
+		fmt.Fprintln(b)
+		return
+	case kIcon:
+		fmt.Fprintf(b, " %s", str(h, keyValue))
+	case kSlider:
+		fmt.Fprintf(b, " %s (%s … %s)", api.Display(mustGet(h, keySize)), api.Display(mustGet(h, "न्यून")), api.Display(mustGet(h, "अधिक")))
+	case kTabs:
+		items, sel := tabItems(h)
+		var names []string
+		for i, it := range items {
+			n := styleTextOf(it, "नाम")
+			if i == sel {
+				n = "*" + n
+			}
+			names = append(names, n)
+		}
+		fmt.Fprintf(b, " [%s]\n", strings.Join(names, ", "))
+		return
+	case kBar:
+		fmt.Fprintf(b, " %.0f%%", num(h, keySize)*100)
+	case kCheck:
+		mark := "☐"
+		if v, _ := get(h, keyText); isTrue(v) {
+			mark = "☑"
+		}
+		if styleText(h, "किसिम") == "एक" {
+			mark = "○"
+			if v, _ := get(h, keyText); isTrue(v) {
+				mark = "◉"
+			}
+			fmt.Fprintf(b, " %s %q\n", mark, str(h, keyValue))
+			return
+		}
+		fmt.Fprintf(b, " %s %q", mark, str(h, keyValue))
 	case kInput:
 		fmt.Fprintf(b, " संकेत=%q", str(h, keyValue))
 		if v, ok := get(h, keyText); ok {
-			fmt.Fprintf(b, " पाठ=%q", api.Display(v))
+			text := api.Display(v)
+			if s, ok := style(h); ok {
+				if g, ok := get(s, "गोप्य"); ok && isTrue(g) && text != "" {
+					text = "••••" // a hidden field: never print secrets into logs
+				}
+			}
+			fmt.Fprintf(b, " पाठ=%q", text)
 		}
 	case kSpace, kPad:
 		fmt.Fprintf(b, " %s", api.Display(mustGet(h, keySize)))
@@ -274,6 +374,38 @@ func findInput(tree api.Object, hint, root string) (string, *api.Hash) {
 		return false
 	})
 	return path, node
+}
+
+func findCheck(tree api.Object, label, root string) (string, *api.Hash) {
+	var path string
+	var node *api.Hash
+	walk(tree, root, func(p string, h *api.Hash) bool {
+		if kindOf(h) == kCheck && str(h, keyValue) == label {
+			path, node = p, h
+			return true
+		}
+		return false
+	})
+	return path, node
+}
+
+func findTab(tree api.Object, name string) (*api.Hash, int) {
+	var node *api.Hash
+	idx := -1
+	walk(tree, "r", func(p string, h *api.Hash) bool {
+		if kindOf(h) != kTabs {
+			return false
+		}
+		items, _ := tabItems(h)
+		for i, it := range items {
+			if styleTextOf(it, "नाम") == name {
+				node, idx = h, i
+				return true
+			}
+		}
+		return false
+	})
+	return node, idx
 }
 
 func buttonLabels(tree api.Object) []string {

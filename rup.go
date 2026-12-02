@@ -24,6 +24,7 @@ package rup
 
 import (
 	"fmt"
+	"image/color"
 	"strings"
 
 	"ratna/api"
@@ -45,6 +46,12 @@ const (
 	kScroll  = "स्क्रोल"
 	kBox     = "बाकस"
 	kExpand  = "फैलिने"
+	kCheck   = "छनोट"
+	kBar     = "प्रगति"
+	kIcon    = "प्रतीक"
+	kTabs    = "ट्याबहरू"
+	kSlider  = "स्लाइडर"
+	kLayer   = "थुप्रो"
 	keyKind  = "किसिम"
 	keyValue = "मान"
 	keyStyle = "शैली"
@@ -54,10 +61,17 @@ const (
 	keyText  = "पाठ" // a controlled इनपुट's text
 )
 
-// Register adds the रूप module and the platform modules (भण्डार …).
-// Call it once before running a program.
+// Register adds the रूप module and the platform modules (भण्डार, जाल,
+// आवाज). Call it once before running a program.
 func Register() {
 	registerStore()
+	registerNet()
+	registerStream()
+	registerAudio()
+	registerMic()
+	registerTime()
+	registerPhoto()
+	registerCamera()
 	add := func(name string, fn api.Function) { api.RegisterNative(Module, name, fn) }
 
 	// पाठ(मान) or पाठ(मान, शैली): text. शैली keys: आकार, रङ, मोटो.
@@ -76,9 +90,21 @@ func Register() {
 		return n
 	})
 
-	// बटन(लेबल, काम): a button; काम runs when it is tapped.
+	// बटन(लेबल, काम) or बटन(लेबल, काम, शैली): a button; काम runs when it
+	// is tapped. शैली:
+	//   किसिम  "मुख्य" (filled, the default), "हल्का" (text only, quiet),
+	//          "सूची" (a menu row: icon in a light circle, then the label),
+	//          "गोलो" (a round button showing only its प्रतीक; लेबल is
+	//          its description, used by ratna-rup --tap)
+	//   प्रतीक  an icon name (see प्रतीक)
+	//   पूरा   सही: full width
+	//   केवल_प्रतीक  सही (with हल्का and प्रतीक): show only the icon
+	//   नाप    the round button's size in dp (default ८०)
+	//   घुम्दै  सही: the round button shows a spinner (work in progress)
+	//   घेरा   ०…१: rings around a round button that grow with the value
+	//          (for example माइक.स्तर())
 	add(kButton, func(c api.Caller, line int, args ...api.Object) api.Object {
-		if err := arity(line, kButton, args, 2, 2); err != nil {
+		if err := arity(line, kButton, args, 2, 3); err != nil {
 			return err
 		}
 		if err := wantFunc(line, kButton, args[1]); err != nil {
@@ -87,6 +113,142 @@ func Register() {
 		n := node(kButton)
 		set(n, keyValue, &api.String{Value: api.Display(args[0])})
 		set(n, keyOn, args[1])
+		if len(args) == 3 {
+			s, ok := args[2].(*api.Hash)
+			if !ok {
+				return api.NewError(line, "बटन को शैली शब्दकोश हुनुपर्छ, %s होइन", args[2].Type())
+			}
+			if err := checkIconStyle(line, s); err != nil {
+				return err
+			}
+			if v, ok := get(s, "किसिम"); ok {
+				switch api.Display(v) {
+				case "मुख्य", "हल्का", "गोलो", "सूची":
+				default:
+					return api.NewError(line, "बटन को किसिम \"मुख्य\", \"हल्का\", \"गोलो\" वा \"सूची\" हुनुपर्छ, %q होइन", api.Display(v))
+				}
+			}
+			set(n, keyStyle, s)
+		}
+		return n
+	})
+
+	// ट्याबहरू(वस्तुहरू, छानिएको, काम): a bottom tab bar (Flutter's
+	// NavigationBar). वस्तुहरू is a list of {नाम, प्रतीक}; छानिएको is the
+	// index of the open tab (from ०); काम(क्रम) runs with the tapped index.
+	// Put it last in a ठाडो whose content above is फैलिने.
+	add(kTabs, func(c api.Caller, line int, args ...api.Object) api.Object {
+		if err := arity(line, kTabs, args, 3, 3); err != nil {
+			return err
+		}
+		items, ok := args[0].(*api.Array)
+		if !ok || len(items.Elements) == 0 {
+			return api.NewError(line, "ट्याबहरू लाई {नाम, प्रतीक} हरूको सूची चाहिन्छ")
+		}
+		for i, it := range items.Elements {
+			h, ok := it.(*api.Hash)
+			if !ok {
+				return api.NewError(line, "ट्याबहरू को %s औं वस्तु {नाम, प्रतीक} हुनुपर्छ", api.Num(int64(i+1)))
+			}
+			if _, ok := get(h, "नाम"); !ok {
+				return api.NewError(line, "ट्याबहरू को %s औं वस्तुमा नाम छैन", api.Num(int64(i+1)))
+			}
+			if err := checkIconStyle(line, h); err != nil {
+				return err
+			}
+		}
+		if _, ok := args[1].(*api.Integer); !ok {
+			return api.NewError(line, "ट्याबहरू को दोस्रो मान छानिएको ट्याबको क्रम (संख्या) हुनुपर्छ")
+		}
+		if err := wantFunc(line, kTabs, args[2]); err != nil {
+			return err
+		}
+		n := node(kTabs)
+		set(n, "वस्तुहरू", items)
+		set(n, keyText, args[1])
+		set(n, keyOn, args[2])
+		return n
+	})
+
+	// स्लाइडर(मान, न्यून, अधिक, काम) or …(…, शैली): a slider from न्यून to
+	// अधिक showing मान (Flutter's Slider); काम(नयाँ_मान) runs while it is
+	// dragged. Controlled: keep the value in the state. शैली {पाइला: ०.१}
+	// rounds to steps (whole steps give whole numbers).
+	add(kSlider, func(c api.Caller, line int, args ...api.Object) api.Object {
+		if err := arity(line, kSlider, args, 4, 5); err != nil {
+			return err
+		}
+		for i := 0; i < 3; i++ {
+			if _, ok := number(args[i]); !ok {
+				return api.NewError(line, "स्लाइडर को मान, न्यून र अधिक संख्या हुनुपर्छ, %s होइन", args[i].Type())
+			}
+		}
+		lo, _ := number(args[1])
+		hi, _ := number(args[2])
+		if hi <= lo {
+			return api.NewError(line, "स्लाइडर को अधिक न्यूनभन्दा ठूलो हुनुपर्छ")
+		}
+		if err := wantFunc(line, kSlider, args[3]); err != nil {
+			return err
+		}
+		n := node(kSlider)
+		set(n, keySize, args[0])
+		set(n, "न्यून", args[1])
+		set(n, "अधिक", args[2])
+		set(n, keyOn, args[3])
+		if len(args) == 5 {
+			if err := wantHash(line, kSlider, args[4]); err != nil {
+				return err
+			}
+			set(n, keyStyle, args[4])
+		}
+		return n
+	})
+
+	// थुप्रो(आधार, माथि, शैली): माथि floats over आधार (Flutter's Stack),
+	// placed by शैली मिलान ("तल_बायाँ" default, "तल_दायाँ", "माथि_बायाँ",
+	// "बीच"). माथि may be खाली (nothing floats). With शैली बाहिर_थिच: काम,
+	// a tap anywhere outside माथि calls काम (close a menu).
+	add(kLayer, func(c api.Caller, line int, args ...api.Object) api.Object {
+		if err := arity(line, kLayer, args, 2, 3); err != nil {
+			return err
+		}
+		if err := wantNode(line, kLayer, args[0]); err != nil {
+			return err
+		}
+		if args[1] != api.Nil {
+			if err := wantNode(line, kLayer, args[1]); err != nil {
+				return err
+			}
+		}
+		n := node(kLayer)
+		set(n, keyKids, &api.Array{Elements: []api.Object{args[0], args[1]}})
+		if len(args) == 3 {
+			if err := wantHash(line, kLayer, args[2]); err != nil {
+				return err
+			}
+			set(n, keyStyle, args[2])
+		}
+		return n
+	})
+
+	// प्रतीक(नाम) or प्रतीक(नाम, शैली): an icon. शैली: रङ, नाप (dp, default २४).
+	add(kIcon, func(c api.Caller, line int, args ...api.Object) api.Object {
+		if err := arity(line, kIcon, args, 1, 2); err != nil {
+			return err
+		}
+		name := api.Display(args[0])
+		if _, ok := iconData[name]; !ok {
+			return api.NewError(line, "%q नामको प्रतीक छैन। भएका: %s", name, strings.Join(iconNames, ", "))
+		}
+		n := node(kIcon)
+		set(n, keyValue, &api.String{Value: name})
+		if len(args) == 2 {
+			if err := wantHash(line, kIcon, args[1]); err != nil {
+				return err
+			}
+			set(n, keyStyle, args[1])
+		}
 		return n
 	})
 
@@ -97,8 +259,11 @@ func Register() {
 	// With the third value the field is "controlled", like React's inputs
 	// and Flutter's TextEditingController: it always shows पाठ. Keep पाठ in
 	// the state, set it in काम, and set it to "" to clear the field.
+	//
+	// A fourth value is a शैली: {गोप्य: सही} hides the text (passwords,
+	// API keys), {धेरै_लाइन: सही} allows several lines.
 	add(kInput, func(c api.Caller, line int, args ...api.Object) api.Object {
-		if err := arity(line, kInput, args, 2, 3); err != nil {
+		if err := arity(line, kInput, args, 2, 4); err != nil {
 			return err
 		}
 		if err := wantFunc(line, kInput, args[1]); err != nil {
@@ -107,14 +272,21 @@ func Register() {
 		n := node(kInput)
 		set(n, keyValue, &api.String{Value: api.Display(args[0])})
 		set(n, keyOn, args[1])
-		if len(args) == 3 {
+		if len(args) >= 3 {
 			set(n, keyText, &api.String{Value: api.Display(args[2])})
+		}
+		if len(args) == 4 {
+			if err := wantHash(line, kInput, args[3]); err != nil {
+				return err
+			}
+			set(n, keyStyle, args[3])
 		}
 		return n
 	})
 
 	// ठाडो([...]) stacks children top to bottom, तेर्सो([...]) left to right.
-	// स्क्रोल([...]) is ठाडो that scrolls when it is too long. An optional
+	// स्क्रोल([...]) is ठाडो that scrolls when it is too long; with
+	// {अन्त्यमा: सही} it starts at the end and follows new items (chat). An optional
 	// शैली {मिलान: "सुरु" | "बीच" | "अन्त्य"} lines the children up across
 	// (ठाडो: left/centre/right, default left; तेर्सो: top/middle/bottom,
 	// default middle).
@@ -210,25 +382,116 @@ func Register() {
 		return n
 	})
 
-	// चलाउ(शीर्षक, दृश्य): open the app. दृश्य is a function with no
-	// arguments that returns the widget tree. चलाउ returns when the window
-	// is closed.
+	// छनोट(लेबल, मान, काम): a check box (Flutter's CheckboxListTile). It
+	// shows मान (सही/गलत) and calls काम(नयाँ_मान) when tapped; keep the
+	// value in the state, like a controlled इनपुट.
+	//
+	// A fourth value {किसिम: "एक"} gives a radio look, for picking one of
+	// many: tapping it always calls काम(सही).
+	add(kCheck, func(c api.Caller, line int, args ...api.Object) api.Object {
+		if err := arity(line, kCheck, args, 3, 4); err != nil {
+			return err
+		}
+		if _, ok := args[1].(*api.Boolean); !ok {
+			return api.NewError(line, "छनोट को दोस्रो मान सही वा गलत हुनुपर्छ, %s होइन", args[1].Type())
+		}
+		if err := wantFunc(line, kCheck, args[2]); err != nil {
+			return err
+		}
+		n := node(kCheck)
+		set(n, keyValue, &api.String{Value: api.Display(args[0])})
+		set(n, keyText, args[1])
+		set(n, keyOn, args[2])
+		if len(args) == 4 {
+			if err := wantHash(line, kCheck, args[3]); err != nil {
+				return err
+			}
+			set(n, keyStyle, args[3])
+		}
+		return n
+	})
+
+	// प्रगति(मान) or प्रगति(मान, शैली): a horizontal bar filled to मान
+	// (०.० … १.०), like Flutter's LinearProgressIndicator. Good for progress
+	// and live meters (माइक.स्तर()). शैली: रङ (colour), उचाइ (height, dp).
+	add(kBar, func(c api.Caller, line int, args ...api.Object) api.Object {
+		if err := arity(line, kBar, args, 1, 2); err != nil {
+			return err
+		}
+		if _, ok := number(args[0]); !ok {
+			return api.NewError(line, "प्रगति लाई ० देखि १ सम्मको संख्या चाहिन्छ, %s होइन", args[0].Type())
+		}
+		n := node(kBar)
+		set(n, keySize, args[0])
+		if len(args) == 2 {
+			if err := wantHash(line, kBar, args[1]); err != nil {
+				return err
+			}
+			set(n, keyStyle, args[1])
+		}
+		return n
+	})
+
+	// चलाउ(शीर्षक, दृश्य) or चलाउ(शीर्षक, दृश्य, शैली): open the app.
+	// दृश्य is a function with no arguments that returns the widget tree.
+	// शैली sets the whole app's colours: रङ (accent: filled buttons,
+	// selection, progress), पृष्ठभूमि (background, also the phone's system
+	// bars), पाठ (text). चलाउ returns when the window is closed.
 	add("चलाउ", func(c api.Caller, line int, args ...api.Object) api.Object {
-		if err := arity(line, "चलाउ", args, 2, 2); err != nil {
+		if err := arity(line, "चलाउ", args, 2, 3); err != nil {
 			return err
 		}
 		if err := wantFunc(line, "चलाउ", args[1]); err != nil {
 			return err
 		}
 		a := newApp(c, line, api.Display(args[0]), args[1])
+		if len(args) == 3 {
+			s, ok := args[2].(*api.Hash)
+			if !ok {
+				return api.NewError(line, "चलाउ को शैली शब्दकोश हुनुपर्छ, %s होइन", args[2].Type())
+			}
+			if err := a.setTheme(line, s); err != nil {
+				return err
+			}
+		}
 		if a.rebuild(); a.err != nil { // a broken view: stop before opening a window
 			return a.err
 		}
+		setCurrent(a) // जाल posts its answers to this app
 		if err := RunApp(a); err != nil {
 			return api.NewError(line, "रूप: झ्याल खोल्न सकिएन: %s", err)
 		}
 		return api.Nil
 	})
+}
+
+// setTheme reads चलाउ's शैली.
+func (a *App) setTheme(line int, s *api.Hash) *api.Error {
+	for key, dst := range map[string]*color.NRGBA{"रङ": &a.theme.accent, "पृष्ठभूमि": &a.theme.bg, "पाठ": &a.theme.ink} {
+		v, ok := get(s, key)
+		if !ok {
+			continue
+		}
+		c, ok := parseColor(api.Display(v))
+		if !ok {
+			return api.NewError(line, "चलाउ को %s रङ बुझिएन: %q (\"#rrggbb\" वा रङको नाम)", key, api.Display(v))
+		}
+		*dst = c
+		if key == "रङ" {
+			a.theme.hasAccent = true
+		}
+	}
+	return nil
+}
+
+// checkIconStyle rejects an unknown प्रतीक name in a शैली.
+func checkIconStyle(line int, s *api.Hash) *api.Error {
+	if v, ok := get(s, "प्रतीक"); ok {
+		if _, ok := iconData[api.Display(v)]; !ok {
+			return api.NewError(line, "%q नामको प्रतीक छैन। भएका: %s", api.Display(v), strings.Join(iconNames, ", "))
+		}
+	}
+	return nil
 }
 
 // --- helpers ---------------------------------------------------------------
@@ -259,7 +522,7 @@ func kindOf(o api.Object) string {
 
 func isNode(o api.Object) bool {
 	switch kindOf(o) {
-	case kText, kButton, kInput, kColumn, kRow, kCenter, kSpace, kPad, kScroll, kBox, kExpand:
+	case kText, kButton, kInput, kColumn, kRow, kCenter, kSpace, kPad, kScroll, kBox, kExpand, kCheck, kBar, kIcon, kTabs, kSlider, kLayer:
 		return true
 	}
 	return false

@@ -14,6 +14,7 @@
 // exit with 1 if the program fails, an action fails, or the app shows its
 // red error screen. भण्डार data goes to a fresh temporary folder, or to
 // --store DIR: two runs with the same DIR are like closing and reopening.
+// --mic FILE makes माइक "record" FILE, since there is no microphone.
 package main
 
 import (
@@ -30,7 +31,9 @@ const usage = `प्रयोग:
   ratna-rup check app.ra [कार्यहरू…]         झ्याल बिना चलाउने; विजेट-रूख देखाउने
   ratna-rup shot  app.ra out.png [कार्यहरू…] त्यसपछि स्क्रिन PNG मा
 कार्यहरू (क्रमैसँग): --tap "लेबल"   --type "संकेत=पाठ"
-भण्डार: --store DIR  (उही DIR = एप बन्द गरेर फेरि खोलेजस्तै)`
+भण्डार: --store DIR  (उही DIR = एप बन्द गरेर फेरि खोलेजस्तै)
+माइक:   --mic FILE   (माइकले यो फाइल रेकर्ड गरेजस्तै)
+तस्बिर: --image FILE (तस्बिर छान्दा यो फाइल छानेजस्तै)`
 
 func main() {
 	args := os.Args[1:]
@@ -74,6 +77,16 @@ func headless(path, png string, actions []string) int {
 			i++
 			continue
 		}
+		if actions[i] == "--image" && i+1 < len(actions) {
+			rup.PhotoFile = actions[i+1]
+			i++
+			continue
+		}
+		if actions[i] == "--mic" && i+1 < len(actions) {
+			rup.MicFile = actions[i+1]
+			i++
+			continue
+		}
 		rest = append(rest, actions[i])
 	}
 	actions = rest
@@ -86,6 +99,9 @@ func headless(path, png string, actions []string) int {
 	if err != nil {
 		fail(1, "✗ "+err.Error())
 	}
+	rup.NetLog = func(s string) { fmt.Println("→ जाल: " + s) }
+	rup.AudioLog = func(s string) { fmt.Println("→ आवाज: " + s) }
+	rup.MicLog = func(s string) { fmt.Println("→ माइक: " + s) }
 	rup.Register()
 	h, code := rup.OpenHeadless(src, filepath.Dir(path))
 	if code != 0 {
@@ -107,7 +123,13 @@ func headless(path, png string, actions []string) int {
 			if !ok {
 				fail(2, `✗ --type लाई "संकेत=पाठ" चाहिन्छ`)
 			}
-			fmt.Printf("→ लेख्यो: %s ← %q\n", hint, text)
+			// echo the text only for a visible field that exists: a missing
+			// field can't say whether it was meant to be hidden (a key)
+			shown := fmt.Sprintf("%q", text)
+			if h.Secret(hint) || !h.HasInput(hint) {
+				shown = "•••• (देखाइएन)"
+			}
+			fmt.Printf("→ लेख्यो: %s ← %s\n", hint, shown)
 			err = h.Type(hint, text)
 		default:
 			fail(2, "✗ थाहा नभएको कार्य: "+flag+"\n"+usage)

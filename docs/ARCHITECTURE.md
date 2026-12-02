@@ -77,9 +77,10 @@ a language, packed into a native library, with a bridge to Java.
  1. Code in the process   रत्न VM + रूप in libgio.so          ✅
  2. Door, layer 1         Go's standard library               ✅ used by भण्डार (storage)
     Door, layer 2         NDK through cgo                     ⏳
-    Door, layer 3         JNI: Gio gives app.JavaVM(),        ⏳ the door exists, and
-                          app.AppContext(), and the View      App.Post is ready for its
-                          (app.AndroidViewEvent)              callbacks; no feature yet
+    Door, layer 3         JNI through Gio's app.JavaVM()      ✅ आवाज: android.media.MediaPlayer
+                          and the View (AndroidViewEvent)     ✅ माइक: requestPermissions +
+                                                                 MediaRecorder (Ogg/Opus)
+                                                              both tested on a phone
  3. Screen                Gio draws every pixel               ✅ (Flutter style)
                           real Android widgets                ⏳ path D (React Native style)
 ```
@@ -93,6 +94,9 @@ How the code maps onto the model:
  window.go     the Gio window loop, on the रत्न goroutine
  headless.go   the same app without a window: check/shot for agents and tests
  store.go      भण्डार: a platform module (layer 1)
+ net.go        जाल: HTTP on its own goroutine, answers via App.Post (rule 2)
+ audio*.go     आवाज: JNI MediaPlayer on Android (layer 3), afplay/ffplay elsewhere
+ mic*.go       माइक: JNI permission dialog + MediaRecorder (layer 3), ffmpeg elsewhere
  third_party/  Gio with a Devanagari fix (PATCHES.md)
 ```
 

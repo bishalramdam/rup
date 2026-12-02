@@ -115,6 +115,7 @@ only when the user asks for Android or an APK.
   takes the first match.
 - **Saved data:** `"भण्डार" ल्याउ` keeps values when the app closes
   (Android kills background apps). See `reference/widgets.md`.
-- **One file.** On Android, `"./x.ra" ल्याउ` does not work yet; standard
-  modules (`"गणित" ल्याउ` …) do.
+- **One file, or a folder.** A single `.ra` works anywhere. For tabs or
+  bigger apps use a folder with `मुख्य.ra` (see `reference/widgets.md`,
+  "Apps with several files"); `build-android.sh` takes the folder.
 - **No emoji**: there is no emoji font; they draw as boxes.

@@ -8,6 +8,11 @@ Every line here was checked against the real interpreter.
   (print), `"रूप" ल्याउ` (import), `x फर्काउ` (return).
 - Blocks end with `सकियो`. Indentation is for people; `सकियो` is what counts.
 - `#` starts a comment.
+- **Keywords** (never use them as names, keys or function names):
+  काम सकियो भने नत्र हुन्जेल हरेक मा फर्काउ **रोक** अर्को सही गलत **खाली** र
+  वा होइन. So stopping sound is `आवाज.बन्द()`, not `रोक`.
+- `भने … नत्र … सकियो` is a statement, not a value: build a list or
+  variable first, then use it.
 - Numbers: Nepali `१२` or Latin `12`, the same value. Output always uses
   Nepali digits.
 
@@ -70,6 +75,14 @@ i < ५ हुन्जेल                     # while
 top-level `x` exists, and a closure created inside it can't change a
 top-level variable either. So keep app state in a शब्दकोश and change its
 keys: `अवस्था.x = …` always works.
+
+**Name trap.** `म.काम(…)` first looks for a function or value named
+`काम` in your program, Ruby style, before the module's own. So a global
+with the same name as a module function breaks the call: with
+`ट्याबहरू = [...]` at the top, `रूप.ट्याबहरू(...)` fails with "सूची लाई काम
+जसरी बोलाउन मिल्दैन". Never name your variables like the widgets or module
+functions you call (`पाठ`, `बटन`, `ट्याबहरू`, `बजाउ` …); add a suffix
+(`ट्याब_सूची`).
 
 Early return: `मान फर्काउ`, or a bare `फर्काउ` to stop with nothing.
 Loops: `रोक` (break), `अर्को` (continue). Names may end in `?` for yes/no

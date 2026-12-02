@@ -1,6 +1,7 @@
 package rup
 
 import (
+	"image/color"
 	"sync"
 
 	"ratna/api"
@@ -32,9 +33,17 @@ type App struct {
 	err   *api.Error // shown on screen in red, like Flutter's error screen
 	dirty bool       // an event handler ran: build the tree again
 
+	theme appTheme // from चलाउ's शैली; the renderer reads it
+
 	mu    sync.Mutex
 	queue []func()
 	wake  func() // set by the renderer: makes it call runPosted soon
+}
+
+// appTheme holds the app-wide colours from चलाउ(शीर्षक, दृश्य, शैली).
+type appTheme struct {
+	accent, bg, ink color.NRGBA
+	hasAccent       bool
 }
 
 func newApp(c api.Caller, line int, title string, view api.Object) *App {

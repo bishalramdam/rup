@@ -21,12 +21,18 @@ func runWindow(a *App) error {
 	a.setWake(w.Invalidate) // Invalidate is safe from any goroutine
 	defer a.setWake(nil)
 	r := newGioRenderer(a)
+	picker := newPhotoPicker(w) // तस्बिर.छान
+	defer func() { pickImage, pickAny = nil, nil }()
 	var ops op.Ops
 	barsSet := false
 	for {
-		switch e := w.Event().(type) {
+		ev := w.Event()
+		picker.listen(ev)
+		switch e := ev.(type) {
 		case app.DestroyEvent:
 			return e.Err
+		default:
+			platformViewEvent(e) // Android: keep the View for JNI features (माइक)
 		case app.FrameEvent:
 			if !barsSet {
 				// Android: system bars in the app's background colour. Gio
@@ -35,7 +41,11 @@ func runWindow(a *App) error {
 				// attaches to the window, Android applies its old-style UI
 				// flags, which would undo an earlier request (white icons on
 				// white, found on a real phone). Computers ignore it.
-				w.Option(app.StatusColor(white), app.NavigationColor(white))
+				bg := white
+				if a.theme.bg.A != 0 {
+					bg = a.theme.bg
+				}
+				w.Option(app.StatusColor(bg), app.NavigationColor(bg))
 				barsSet = true
 			}
 			gtx := app.NewContext(&ops, e)
