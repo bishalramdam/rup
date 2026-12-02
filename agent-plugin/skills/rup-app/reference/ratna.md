@@ -29,6 +29,8 @@ Dictionary access: `d.नाम` or `d["नाम"]`. A missing key with a defau
 
 `+ - * /`, `== != < > <= >=`, `र` (and), `वा` (or), `होइन` (not).
 
+`होइन` goes **in front**, unlike verbs: `होइन छ?(d, "क") भने … सकियो`.
+
 - `७ / २` is `३`: whole numbers divide to a whole number. Use `७.० / २`
   for `३.५`.
 - `+` joins text (`"ab" + "c"`) and lists (`[१] + [२]`).
@@ -69,7 +71,35 @@ top-level `x` exists, and a closure created inside it can't change a
 top-level variable either. So keep app state in a शब्दकोश and change its
 keys: `अवस्था.x = …` always works.
 
-Early return: `मान फर्काउ`. Loops: `रोक` (break), `अर्को` (continue).
+Early return: `मान फर्काउ`, or a bare `फर्काउ` to stop with nothing.
+Loops: `रोक` (break), `अर्को` (continue). Names may end in `?` for yes/no
+functions (`अङ्क_मात्र?`), like the builtin `छ?`. Lists and शब्दकोश
+literals may run over several lines.
+
+**Loop trap.** A closure made inside a loop sees the loop variable's
+*last* value, like Python's late binding:
+
+```
+[१, २, ३] मा हरेक i
+  थप(l, काम() i सकियो)      # every function returns ३
+सकियो
+```
+
+Make the closure in a helper function instead; each call keeps its own
+value:
+
+```
+काम देखाउने_काम(i)
+  काम() i सकियो             # this closure keeps its own i
+सकियो
+
+[१, २, ३] मा हरेक i
+  थप(l, देखाउने_काम(i))      # the functions return १, २, ३
+सकियो
+```
+
+In a रूप app this is the row helper: `काम लहर(क, व)` builds a row whose
+button calls `काम() हटाउने(क) सकियो`, and the loop calls `लहर(क, व)`.
 
 ## Useful builtins
 
@@ -85,13 +115,42 @@ Early return: `मान फर्काउ`. Loops: `रोक` (break), `अ�
 | `जम्मा(l)` | the sum |
 | `जोड(l, ", ")` | the items joined into text |
 | `शब्द(४२)` | `"४२"`: a value as text |
-| `संख्या("१२")` | `१२`: text to a number |
+| `संख्या("१२")` | `१२`: text of a whole number to a number. **Stops the program** on anything else (`"12.5"`, `"abc"`, `""`): check first, see below |
+| `दशमलव("12.5")` | `१२.५`: text to a decimal; also stops the program on bad text |
 | `साँचाहरू(d)`, `मानहरू(d)` | a शब्दकोश's keys, values |
-| `छ?(d, "क")` | whether a key exists |
+| `छ?(d, "क")` | whether a शब्दकोश has a key, or a text contains a piece: `छ?("abc", "b")` |
 | `किसिम(x)` | the type's name, e.g. `शब्दकोश` |
 
-To build a new list without changing the old one, use `+`:
-`अवस्था.सामान = अवस्था.सामान + [नयाँ]`.
+`पाठ मा हरेक अ` loops over a text's letters, one Nepali syllable at a
+time (`"नमस्ते"` gives न, म, स्ते). An empty list: `लम्बाइ(l) == ०`.
+
+## Recipes
+
+```
+# a new list with one more item (the old list stays as it was)
+अवस्था.सामान = अवस्था.सामान + [नयाँ]
+
+# a new list without the item at position स्थान (counting from ०)
+काम बिना(l, स्थान)
+  नयाँ = []
+  क = ०
+  l मा हरेक व
+    क != स्थान भने थप(नयाँ, व) सकियो
+    क += १
+  सकियो
+  नयाँ
+सकियो
+
+# is this text a whole number? Check before संख्या(…)
+अङ्कहरू = "०१२३४५६७८९0123456789"
+काम अङ्क_मात्र?(पाठ)
+  पाठ == "" भने गलत फर्काउ सकियो
+  पाठ मा हरेक अ
+    होइन छ?(अङ्कहरू, अ) भने गलत फर्काउ सकियो
+  सकियो
+  सही
+सकियो
+```
 
 Standard modules: `"गणित" ल्याउ` (math), `"नेपाली" ल्याउ` (number words,
 रुपैयाँ format), `"सूची" ल्याउ` (list helpers), `"पाठ" ल्याउ` (text helpers).

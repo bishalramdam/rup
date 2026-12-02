@@ -93,6 +93,7 @@ How the code maps onto the model:
  window.go     the Gio window loop, on the रत्न goroutine
  headless.go   the same app without a window: check/shot for agents and tests
  store.go      भण्डार: a platform module (layer 1)
+ third_party/  Gio with a Devanagari fix (PATCHES.md)
 ```
 
 ## 4. Rules that keep रूप able to grow

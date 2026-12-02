@@ -209,7 +209,9 @@ func (r *gioRenderer) draw(gtx layout.Context, n api.Object, path string) layout
 			r.lists[path] = l
 		}
 		kids := children(h)
-		return material.List(th, l).Layout(gtx, len(kids), func(gtx layout.Context, i int) layout.Dimensions {
+		ls := material.List(th, l)
+		ls.AnchorStrategy = material.Overlay // the scrollbar floats over the rows, so they are full width
+		return ls.Layout(gtx, len(kids), func(gtx layout.Context, i int) layout.Dimensions {
 			return r.draw(gtx, kids[i], path+"/"+strconv.Itoa(i))
 		})
 

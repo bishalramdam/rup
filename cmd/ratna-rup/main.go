@@ -6,12 +6,14 @@
 //
 // Actions run in order, like a user would:
 //
-//	--tap "बटनको लेबल"          press the button with this label
-//	--type "संकेत=पाठ"          type पाठ into the इनपुट whose hint is संकेत
+//	--tap "बटनको लेबल"          press the first button with exactly this label
+//	--type "संकेत=पाठ"          type पाठ into the इनपुट whose hint is exactly
+//	                            संकेत (split at the first "=")
 //
-// check and shot are for coding agents and scripts: they need no screen,
-// keep भण्डार data in a temporary folder, and exit with 1 if the program
-// fails, an action fails, or the app shows its red error screen.
+// check and shot are for coding agents and scripts: they need no screen and
+// exit with 1 if the program fails, an action fails, or the app shows its
+// red error screen. भण्डार data goes to a fresh temporary folder, or to
+// --store DIR: two runs with the same DIR are like closing and reopening.
 package main
 
 import (
@@ -27,7 +29,8 @@ const usage = `प्रयोग:
   ratna-rup app.ra                          झ्यालमा खोल्ने
   ratna-rup check app.ra [कार्यहरू…]         झ्याल बिना चलाउने; विजेट-रूख देखाउने
   ratna-rup shot  app.ra out.png [कार्यहरू…] त्यसपछि स्क्रिन PNG मा
-कार्यहरू (क्रमैसँग): --tap "लेबल"   --type "संकेत=पाठ"`
+कार्यहरू (क्रमैसँग): --tap "लेबल"   --type "संकेत=पाठ"
+भण्डार: --store DIR  (उही DIR = एप बन्द गरेर फेरि खोलेजस्तै)`
 
 func main() {
 	args := os.Args[1:]
@@ -63,7 +66,24 @@ func main() {
 // tree, and (if png is set) saves a screenshot.
 func headless(path, png string, actions []string) int {
 	src := read(path)
-	if err := rup.UseTempStore(); err != nil {
+	var rest []string
+	store := ""
+	for i := 0; i < len(actions); i++ {
+		if actions[i] == "--store" && i+1 < len(actions) {
+			store = actions[i+1]
+			i++
+			continue
+		}
+		rest = append(rest, actions[i])
+	}
+	actions = rest
+	var err error
+	if store != "" {
+		err = rup.UseStoreDir(store)
+	} else {
+		err = rup.UseTempStore()
+	}
+	if err != nil {
 		fail(1, "✗ "+err.Error())
 	}
 	rup.Register()

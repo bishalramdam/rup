@@ -59,6 +59,15 @@ func UseTempStore() error {
 	if err != nil {
 		return err
 	}
+	return UseStoreDir(dir)
+}
+
+// UseStoreDir keeps भण्डार data in dir. Two runs with the same dir behave
+// like closing the app and opening it again.
+func UseStoreDir(dir string) error {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
 	storeDir = func() (string, error) { return dir, nil }
 	theStore = &store{}
 	return nil
@@ -111,22 +120,31 @@ func (h *Headless) Type(hint, text string) error {
 	return nil
 }
 
-// Screenshot draws the app on the GPU, without a window, into a PNG file.
-func (h *Headless) Screenshot(file string) error {
+// Image draws the app on the GPU, without a window.
+func (h *Headless) Image() (*image.RGBA, error) {
 	var ops op.Ops
 	gtx := h.context(&ops, h.Scale)
 	size := gtx.Constraints.Max
 	w, err := headless.NewWindow(size.X, size.Y)
 	if err != nil {
-		return fmt.Errorf("GPU भेटिएन (headless): %w", err)
+		return nil, fmt.Errorf("GPU भेटिएन (headless): %w", err)
 	}
 	defer w.Release()
 	h.r.Frame(gtx)
 	if err := w.Frame(&ops); err != nil {
-		return err
+		return nil, err
 	}
 	img := image.NewRGBA(image.Rectangle{Max: size})
 	if err := w.Screenshot(img); err != nil {
+		return nil, err
+	}
+	return img, nil
+}
+
+// Screenshot saves Image as a PNG file.
+func (h *Headless) Screenshot(file string) error {
+	img, err := h.Image()
+	if err != nil {
 		return err
 	}
 	f, err := os.Create(file)

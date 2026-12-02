@@ -43,7 +43,35 @@ Colours: `"#1976d2"` (Latin hex), or a Nepali name: कालो, सेतो, 
   as the last child of the main ठाडो.
 - A list row: build it in a helper `काम लहर(…)` returning
   `रूप.बाकस({पृष्ठभूमि: "#f1f8e9", भित्र: १२, गोलाइ: ८}, रूप.तेर्सो([…]))`.
-- Build widget lists with a loop: `लहरहरू = लहरहरू + [लहर(…)]`.
+- Build widget lists with a loop: `लहरहरू = लहरहरू + [लहर(क, व)]`. The
+  helper `लहर` also keeps each row's button handler on its own row (see
+  the loop trap in `ratna.md`).
+- Nothing yet: show a grey `रूप.पाठ("…", {रङ: "खरानी"})` when
+  `लम्बाइ(सूची) == ०`.
+
+## Forms: checking input
+
+Keep the fields' text and a message in the state; check in the button's
+handler; show the message only when there is one:
+
+```
+अवस्था = {रकम: "", सन्देश: ""}
+
+काम थप्ने()
+  होइन अङ्क_मात्र?(अवस्था.रकम) भने          # recipe in ratna.md
+    अवस्था.सन्देश = "रकम अङ्कमा लेख्नुहोस्।"
+    फर्काउ
+  सकियो
+  … संख्या(अवस्था.रकम) …                     # safe now
+  अवस्था.रकम = ""                             # clears the field
+  अवस्था.सन्देश = ""
+सकियो
+
+# in दृश्य: build the list of children, add the message only when set
+अवस्था.सन्देश != "" भने
+  भाग = भाग + [रूप.पाठ(अवस्था.सन्देश, {रङ: "रातो"})]
+सकियो
+```
 
 ## Errors
 
@@ -65,5 +93,6 @@ background apps at any time, so save what matters.
 
 Typical: `अवस्था = {सामान: भण्डार.पढ("सामान", [])}` at the start, and
 `भण्डार.राख("सामान", अवस्था.सामान)` in every handler that changes it.
-`ratna-rup check`/`shot` keep this data in a temporary folder, so each run
-starts empty.
+`ratna-rup check`/`shot` keep this data in a fresh temporary folder, so each
+run starts empty. Add `--store DIR` to two runs to test a reopen: the second
+run must show what the first saved.

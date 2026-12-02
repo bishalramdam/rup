@@ -140,6 +140,8 @@ Android works for a language like रत्न, and the rules रूप follows.
 | `cmd/ratna-rup/` | the desktop runner |
 | `build-android.sh` | makes a tiny `main` package with the app built in, then runs `gogio` |
 | `fonts/` | Noto Sans Devanagari (SIL Open Font License, `fonts/OFL.txt`) |
+| `headless.go` | the app without a window: `ratna-rup check`/`shot`, and the tests |
+| `third_party/gioui.org/` | Gio v0.10.0 with one fix: vowel signs on wide letters (के, कु, कं) were drawn on the wrong side. See `third_party/PATCHES.md` |
 
 Some design notes:
 

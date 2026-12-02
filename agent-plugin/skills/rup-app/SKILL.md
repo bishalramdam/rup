@@ -70,13 +70,17 @@ Replay each thing a user can do, as actions on the command line, in order:
 ratna-rup check app.ra --type "नयाँ सामान=चिनी" --tap "थप्नुहोस्"
 ```
 
-- `--tap "लेबल"` presses the first button with that exact label.
-- `--type "संकेत=पाठ"` types into the इनपुट whose hint is संकेत.
+- `--tap "लेबल"` presses the first button with exactly that label.
+- `--type "संकेत=पाठ"` types into the इनपुट whose hint is exactly संकेत
+  (split at the first `=`, so hints must not contain `=`).
 
 After each run, read the tree: did the state change the way the user
-expects? Exit 1 with `✗ रातो स्क्रिन: …` means a handler crashed. Done
-when **every button and every इनपुट** in the app has been exercised by at
-least one run that exits 0 with the expected tree.
+expects? Exit 1 with `✗ रातो स्क्रिन: …` means a handler crashed. Try the bad
+inputs too (empty, letters in a number field). If the app saves data, add
+`--store /tmp/<name>-store` to one run that changes data and to a second
+run with no actions: the second tree must show the saved data. Done when
+**every button and every इनपुट** has been exercised by at least one run
+that exits 0 with the expected tree, and saving (if any) survived a reopen.
 
 ### 6. Look at it
 
@@ -100,6 +104,11 @@ only when the user asks for Android or an APK.
 - **State in one शब्दकोश** (`अवस्था.x = …`, `अवस्था.x += १`). Assigning a
   plain variable inside `काम नाम()` or inside a handler made in it creates
   a new local; the screen never changes.
+- **Closures in loops see the last value.** A per-row button made inside
+  `मा हरेक` acts on the last row. Make rows in a helper `काम लहर(क, व)`;
+  see the loop trap in `reference/ratna.md`.
+- **`संख्या` stops the program on bad text.** Check input with the
+  `अङ्क_मात्र?` recipe in `reference/ratna.md` before converting.
 - **Controlled text fields:** `रूप.इनपुट(संकेत, काम(पाठ) अवस्था.क = पाठ सकियो, अवस्था.क)`.
   Pass the third value, so setting `अवस्था.क = ""` clears the field.
 - **Unique button labels** when a test must tap a specific one; `--tap`

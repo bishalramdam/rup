@@ -256,3 +256,38 @@ func TestHeadlessCheck(t *testing.T) {
 		t.Errorf("a missing button should list the real ones, got %v", err)
 	}
 }
+
+// Gio v0.10 draws a vowel sign's horizontal offset the wrong way round, so
+// on क the े, ु, ं … sat to the right of the letter. third_party/gioui.org
+// carries the fix (PATCHES.md). The sign above क must stay within क's width.
+func TestDevanagariMarkPosition(t *testing.T) {
+	right := func(text string) int {
+		h, code := OpenHeadless(`रूप = "रूप" ल्याउ
+काम दृश्य()
+  रूप.पाठ("`+text+`", {आकार: १००})
+सकियो
+रूप.चलाउ("x", दृश्य)`, "")
+		if code != 0 {
+			t.Fatal("program failed")
+		}
+		h.Scale = 1
+		img, err := h.Image()
+		if err != nil {
+			t.Skip(err) // no GPU
+		}
+		max := -1
+		b := img.Bounds()
+		for y := b.Min.Y; y < b.Max.Y; y++ {
+			for x := b.Min.X; x < b.Max.X; x++ {
+				if c := img.RGBAAt(x, y); c.R < 128 && x > max {
+					max = x
+				}
+			}
+		}
+		return max
+	}
+	ka, ke := right("क"), right("के")
+	if ke > ka+3 {
+		t.Fatalf("े sticks out %d px right of क: Gio's mark-offset patch is missing", ke-ka)
+	}
+}
