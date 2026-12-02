@@ -227,3 +227,50 @@ func shot(t *testing.T, a *App, file string) {
 		t.Fatal(err)
 	}
 }
+
+// findKind returns the path and node of the first widget of a kind.
+func findKind(n api.Object, kind, path string) (string, *api.Hash) {
+	h, ok := n.(*api.Hash)
+	if !ok {
+		return "", nil
+	}
+	if kindOf(h) == kind {
+		return path, h
+	}
+	if kids := children(h); kids != nil {
+		for i, k := range kids {
+			if p, f := findKind(k, kind, path+"/"+strconv.Itoa(i)); f != nil {
+				return p, f
+			}
+		}
+	} else if k, ok := get(h, keyKids); ok {
+		return findKind(k, kind, path+"/0")
+	}
+	return "", nil
+}
+
+// A controlled इनपुट shows the state's text, so the app can clear it.
+func TestControlledInput(t *testing.T) {
+	a := open(t, readExample(t, "किनमेल.ra"))
+	frame(a)
+	path, field := findKind(a.tree, kInput, "r")
+	if field == nil {
+		t.Fatal("no इनपुट")
+	}
+	onChange, _ := get(field, keyOn)
+	ed := func() string { return rend(a).editors[path].Text() }
+
+	a.handle(onChange, &api.String{Value: "चिनी"}) // as if the user typed चिनी
+	frame(a)
+	if ed() != "चिनी" {
+		t.Fatalf("field shows %q, want चिनी", ed())
+	}
+	tap(t, a, "थप्नुहोस्") // adds the item and sets अवस्था.नयाँ = ""
+	frame(a)
+	if ed() != "" {
+		t.Fatalf("after adding, field shows %q, want it empty", ed())
+	}
+	if got := strings.Join(texts(a.tree), " | "); !strings.Contains(got, "४. चिनी") {
+		t.Fatalf("list: %s", got)
+	}
+}

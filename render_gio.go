@@ -143,6 +143,17 @@ func (r *gioRenderer) draw(gtx layout.Context, n api.Object, path string) layout
 			ed = &widget.Editor{SingleLine: true}
 			r.editors[path] = ed
 		}
+		// A controlled field shows what the tree says. Only a real
+		// difference is written back, so typing (and an IME's composing
+		// text) is never disturbed: after a keystroke the handler stores
+		// the same text, and the two already agree.
+		if v, ok := get(h, keyText); ok {
+			if want := api.Display(v); ed.Text() != want {
+				ed.SetText(want)
+				n := ed.Len()
+				ed.SetCaret(n, n) // keep typing at the end
+			}
+		}
 		if fn, ok := get(h, keyOn); ok {
 			for {
 				ev, ok := ed.Update(gtx)

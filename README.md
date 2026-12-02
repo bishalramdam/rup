@@ -43,7 +43,7 @@ Keep the state in a शब्दकोश (`अवस्था.गन्ती +
 |---|---|---|
 | `पाठ(मान)`, `पाठ(मान, शैली)` | `Text` | text. शैली: `आकार` (size), `रङ` (colour), `मोटो` (bold), `बीचमा` (centred) |
 | `बटन(लेबल, काम)` | `ElevatedButton` | a button; `काम()` runs on tap |
-| `इनपुट(संकेत, काम)` | `TextField` | a one-line text field; `काम(पाठ)` runs after every change |
+| `इनपुट(संकेत, काम)`, `इनपुट(संकेत, काम, पाठ)` | `TextField` | a one-line text field; `काम(पाठ)` runs after every change. With `पाठ` it always shows that text: keep it in the state, and set it to `""` to clear the field |
 | `ठाडो([…])`, `ठाडो([…], शैली)` | `Column` | children top to bottom. शैली `{मिलान: "सुरु" \| "बीच" \| "अन्त्य"}` |
 | `तेर्सो([…])`, `तेर्सो([…], शैली)` | `Row` | children left to right |
 | `स्क्रोल([…])` | `ListView` | a column that scrolls |
@@ -167,7 +167,9 @@ The tests run the apps without a window. They tap buttons through Gio's
 - **Android apps are one file.** `"./x.ra" ल्याउ` is not available inside an
   APK yet. Standard-library modules (`"गणित" ल्याउ` …) work.
 - **No emoji font,** so emoji show as a box.
-- **Not yet tried on a real phone or emulator.** The APK builds and has the
-  right structure, but it hasn't been installed anywhere.
+- **Tested on one phone so far** (Android 17, arm64): all three examples,
+  taps, typing, `भण्डार` after a force-stop, and the system bar colours.
+  Typing with a Nepali keyboard still needs a person to try it (`adb` can
+  only type English letters).
 - **Not built yet:** images, check boxes, navigation between screens, Android
   features such as notifications.

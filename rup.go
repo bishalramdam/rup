@@ -51,6 +51,7 @@ const (
 	keyOn    = "काम"
 	keyKids  = "भित्र"
 	keySize  = "नाप"
+	keyText  = "पाठ" // a controlled इनपुट's text
 )
 
 // Register adds the रूप module and the platform modules (भण्डार …).
@@ -89,10 +90,15 @@ func Register() {
 		return n
 	})
 
-	// इनपुट(संकेत, काम): a text field. संकेत is the grey hint shown while it
-	// is empty; काम(पाठ) runs with the whole text after every change.
+	// इनपुट(संकेत, काम) or इनपुट(संकेत, काम, पाठ): a text field. संकेत is
+	// the grey hint shown while it is empty; काम(पाठ) runs with the whole
+	// text after every change.
+	//
+	// With the third value the field is "controlled", like React's inputs
+	// and Flutter's TextEditingController: it always shows पाठ. Keep पाठ in
+	// the state, set it in काम, and set it to "" to clear the field.
 	add(kInput, func(c api.Caller, line int, args ...api.Object) api.Object {
-		if err := arity(line, kInput, args, 2, 2); err != nil {
+		if err := arity(line, kInput, args, 2, 3); err != nil {
 			return err
 		}
 		if err := wantFunc(line, kInput, args[1]); err != nil {
@@ -101,6 +107,9 @@ func Register() {
 		n := node(kInput)
 		set(n, keyValue, &api.String{Value: api.Display(args[0])})
 		set(n, keyOn, args[1])
+		if len(args) == 3 {
+			set(n, keyText, &api.String{Value: api.Display(args[2])})
+		}
 		return n
 	})
 

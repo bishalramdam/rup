@@ -141,7 +141,14 @@ How the code maps onto the model:
 
 ## 6. Possible next steps, in order
 
-1. Run an APK on a real phone (nothing has been tried on a device yet).
+1. ✅ Run the APKs on a real phone (done 2026-12-02, Android 17). Lessons
+   from the device, which the desktop could not show:
+   - System bar colours must be set after the first frame: Android applies
+     GioView's old-style UI flags when the view attaches, undoing an
+     earlier request (`window.go`). Check with
+     `adb shell dumpsys window windows` → `apr=LIGHT_STATUS_BARS`.
+   - Apps need a way to set a text field, not only read it: the
+     controlled `इनपुट(संकेत, काम, पाठ)`.
 2. A small JNI bridge (layer 3) through `app.JavaVM()`, proved with one
    feature, such as a toast or a notification, behind a Nepali module.
    Its Java callbacks reach रत्न through `App.Post`.

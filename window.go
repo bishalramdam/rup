@@ -22,11 +22,22 @@ func runWindow(a *App) error {
 	defer a.setWake(nil)
 	r := newGioRenderer(a)
 	var ops op.Ops
+	barsSet := false
 	for {
 		switch e := w.Event().(type) {
 		case app.DestroyEvent:
 			return e.Err
 		case app.FrameEvent:
+			if !barsSet {
+				// Android: system bars in the app's background colour. Gio
+				// passes the colour's brightness on, so Android draws dark
+				// icons. This must wait for the first frame: when GioView
+				// attaches to the window, Android applies its old-style UI
+				// flags, which would undo an earlier request (white icons on
+				// white, found on a real phone). Computers ignore it.
+				w.Option(app.StatusColor(white), app.NavigationColor(white))
+				barsSet = true
+			}
 			gtx := app.NewContext(&ops, e)
 			r.Frame(gtx)
 			e.Frame(gtx.Ops)
