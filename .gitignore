@@ -1,0 +1,9 @@
+# build output: desktop runner, APKs, generated Android packages, screenshots
+build/
+
+# macOS
+.DS_Store
+
+# IDE settings (per machine)
+.idea/
+.vscode/

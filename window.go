@@ -1,0 +1,44 @@
+package rup
+
+import (
+	"os"
+
+	"gioui.org/app"
+	"gioui.org/op"
+	"gioui.org/unit"
+)
+
+// runWindow shows the app in a real window (a desktop window, or the whole
+// screen on Android) with the Gio renderer, until it is closed.
+//
+// It runs on the goroutine that runs the रत्न program, so every call into
+// रत्न code happens on that one goroutine (rule 2). Work from other threads
+// arrives through App.Post, which wakes this loop with Invalidate. Gio needs
+// the main goroutine for itself: see Main.
+func runWindow(a *App) error {
+	w := new(app.Window)
+	w.Option(app.Title(a.Title), app.Size(unit.Dp(420), unit.Dp(760)))
+	a.setWake(w.Invalidate) // Invalidate is safe from any goroutine
+	defer a.setWake(nil)
+	r := newGioRenderer(a)
+	var ops op.Ops
+	for {
+		switch e := w.Event().(type) {
+		case app.DestroyEvent:
+			return e.Err
+		case app.FrameEvent:
+			gtx := app.NewContext(&ops, e)
+			r.Frame(gtx)
+			e.Frame(gtx.Ops)
+		}
+	}
+}
+
+// Main runs a रत्न program that may open a रूप window. run executes the
+// program and returns the process exit code. Gio must own the main
+// goroutine (macOS and Android require it), so the program runs on another
+// one, and the process exits when it finishes.
+func Main(run func() int) {
+	go func() { os.Exit(run()) }()
+	app.Main()
+}
