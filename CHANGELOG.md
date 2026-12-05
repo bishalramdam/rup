@@ -4,6 +4,14 @@ All notable changes to रूप are listed here. Versions follow
 [semantic versioning](https://semver.org): while the major number is 0, the
 widgets and modules may still change between minor versions.
 
+## [Unreleased]
+
+### Changed
+- The बोली app moved to its own repo,
+  [bishalramdam/boli](https://github.com/bishalramdam/boli), with its design
+  docs. `examples/` keeps the small demos; the README links to बोली as an
+  app built with रूप.
+
 ## [0.1.0] - 2026-12-05
 
 The first public release. Needs **रत्न v0.1.0**.

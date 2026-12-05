@@ -44,4 +44,5 @@ Put a 1024×1024 `appicon.png` in the app folder; `build-android.sh` passes it
 to gogio, which makes the adaptive launcher icon from it. Launchers crop it to
 a circle or squircle and show only about the middle 60%, so fill the whole
 square with the background and keep the symbol in the centre. Example:
-`examples/बोली/appicon.svg` (the source) → `appicon.png`.
+`appicon.svg` (the source) → `appicon.png` in the बोली app
+(https://github.com/bishalramdam/boli).

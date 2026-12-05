@@ -4,7 +4,7 @@
 #
 #   ./build-android.sh examples/गन्ती.ra np.ratna.ganti           all CPU types (~24 MB)
 #   ARCH=arm64 ./build-android.sh examples/गन्ती.ra np.ratna.ganti   phones only (~7 MB)
-#   ARCH=arm64 ./build-android.sh examples/बोली np.ratna.boli        a folder app
+#   ARCH=arm64 ./build-android.sh ../boli np.ratna.boli              a folder app
 #
 # The APK lands in build/<app-id>.apk. Install it with:
 #   adb install -r build/np.ratna.ganti.apk

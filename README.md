@@ -66,13 +66,11 @@ JNI or the NDK (see `docs/ARCHITECTURE.md`, rule 3).
 | `तस्बिर` (photo) | `छान(काम)`: the photo picker; `खिच(काम)`: the camera; `डेटा(फाइल)`: a data URL. Photos arrive upright and at most 1600 px | **3** (picker via `gioui.org/x/explorer`; camera via our Java fragment, `java/` → `camera_android.jar`, rebuilt with `./build-java.sh`) |
 | `फाइल` (file) | `छान(काम)`: any file; images become photos, text arrives as text | **3** (the same picker) |
 
-`examples/बोली/` (a folder app: `मुख्य.ra` with the tabs बोल and कथा)
-uses them all; its कुराकानी tab chats with Gemma by text, voice
-(`whisper-nepali-medium`) and photos of text (`glm-ocr-nepali`): a Nepali text-to-speech app on
-HimalayaAI's `himalaya-tts-115m` (through the Tarka API), with voice
-cloning from a recorded sample: the speaker's name and a consent check box
-go to the API with the sample. It asks for the API key at first start and
-keeps it only in the app's private folder.
+**Built with रूप:** [बोली](https://github.com/bishalramdam/boli), a Nepali
+voice, story and chat app on the Tarka API, uses them all. It's a folder app
+(`मुख्य.ra` with the tabs बोल, कथा and कुराकानी) in its own repo, built
+with this repo's `build-android.sh`. It asks for the API key at first start
+and keeps it only in the app's private folder.
 
 Android may kill an app in the background at any time, and then everything
 in memory is gone. Save what matters with `भण्डार`; `examples/गन्ती.ra`

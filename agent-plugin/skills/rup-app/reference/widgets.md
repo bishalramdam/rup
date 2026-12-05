@@ -64,7 +64,8 @@ unknown name is an error listing these.
 
 Centre text under a centred round button with `बीचमा: सही`. Put the
 status line next to the action that caused it, not at the top of the
-screen. `examples/बोली/` (a tabbed folder app) is a complete modern example.
+screen. The बोली app (https://github.com/bishalramdam/boli, a tabbed folder
+app) is a complete modern example.
 
 ## शैली (style) keys
 
@@ -224,7 +225,8 @@ person's consent in the app: who they are (a name field) and an explicit
 Never write a key into the `.ra` file: an APK can be unzipped by anyone.
 Ask for it in the app with a `{गोप्य: सही}` field, keep it with
 `भण्डार.राख("कुञ्जी", …)` (the app's private folder), and offer a way to
-change it. `examples/बोली/साझा.ra` in the रूप repo shows the whole pattern.
+change it. `साझा.ra` in the बोली app (https://github.com/bishalramdam/boli)
+shows the whole pattern.
 
 ### भण्डार (saved data)
 
