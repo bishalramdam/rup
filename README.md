@@ -1,5 +1,8 @@
 # रूप: a Flutter-like UI framework for रत्न
 
+[![Release](https://img.shields.io/github/v/release/bishalramdam/rup)](https://github.com/bishalramdam/rup/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 रूप ("form, appearance") lets you write app screens in रत्न. The same `.ra`
 file runs in a window on your computer and as an Android app.
 
@@ -99,16 +102,39 @@ ratna-rup check app.ra --type "संकेत=पाठ" --tap "बटन"   # 
 ratna-rup shot  app.ra screen.png [actions…]           # the screen as a PNG
 ```
 
+## Try it without building
+
+The [latest release](https://github.com/bishalramdam/rup/releases/latest) has:
+
+- `ratna-rup-vX.Y.Z-darwin-arm64.tar.gz`: the desktop runner for Apple-silicon
+  Macs. Run `ratna-rup app.ra` to open an app in a window. The program isn't
+  signed; allow it with `xattr -d com.apple.quarantine ratna-rup`.
+- `ganti-vX.Y.Z-arm64.apk`: the counter example (`examples/गन्ती.ra`) as an
+  Android app for phones. Install it with `adb install`, or open the file on
+  the phone and allow installs from that source.
+
 ## Run it
 
 रूप needs रत्न's source next to it, because `go.mod` points there
-(`replace ratna => ../ratna`):
+(`replace ratna => ../ratna`). Each रूप release names the रत्न release it
+needs in [`CHANGELOG.md`](CHANGELOG.md); for रूप v0.1.0 that is रत्न v0.1.0:
+
+```sh
+mkdir ratna-dev && cd ratna-dev
+git clone --branch v0.1.0 https://github.com/bishalramdam/ratna.git
+git clone --branch v0.1.0 https://github.com/bishalramdam/rup.git
+cd rup
+```
 
 ```
-Compiler and Interpreter/
+ratna-dev/
 ├── ratna/     the language (रूप uses only its public package, ratna/api)
 └── rup/       this project
 ```
+
+You need [Go](https://go.dev/dl/) 1.24 or newer. On Linux, Gio also needs the
+X11/Wayland and Vulkan development packages (see
+[gioui.org/doc/install](https://gioui.org/doc/install)).
 
 On the computer (from this folder):
 
@@ -200,3 +226,19 @@ The tests run the apps without a window. They tap buttons through Gio's
   only type English letters).
 - **Not built yet:** images, check boxes, navigation between screens, Android
   features such as notifications.
+
+## Versions
+
+Releases follow [semantic versioning](https://semver.org). While the version
+starts with 0, widgets and modules may still change between releases.
+[`CHANGELOG.md`](CHANGELOG.md) lists what each release contains and which
+रत्न release it needs; `ratna-rup -version` shows which one you have. The
+number lives in `version.go`.
+
+## License
+
+[MIT](LICENSE) © 2026 Bishal Ramdam.
+
+Included third-party work keeps its own license: Gio in `third_party/gioui.org`
+(Unlicense OR MIT, `third_party/gioui.org/LICENSE`) and Noto Sans Devanagari
+in `fonts/` (SIL Open Font License, `fonts/OFL.txt`).

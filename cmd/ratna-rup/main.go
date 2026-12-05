@@ -30,6 +30,7 @@ const usage = `प्रयोग:
   ratna-rup app.ra                          झ्यालमा खोल्ने
   ratna-rup check app.ra [कार्यहरू…]         झ्याल बिना चलाउने; विजेट-रूख देखाउने
   ratna-rup shot  app.ra out.png [कार्यहरू…] त्यसपछि स्क्रिन PNG मा
+  ratna-rup -version                        संस्करण देखाउने
 कार्यहरू (क्रमैसँग): --tap "लेबल"   --type "संकेत=पाठ"
 भण्डार: --store DIR  (उही DIR = एप बन्द गरेर फेरि खोलेजस्तै)
 माइक:   --mic FILE   (माइकले यो फाइल रेकर्ड गरेजस्तै)
@@ -53,6 +54,9 @@ func main() {
 		os.Exit(headless(args[1], args[2], args[3:]))
 	case "-h", "--help", "help":
 		fmt.Println(usage)
+		return
+	case "-version", "--version", "version":
+		fmt.Println("रूप v" + rup.Version)
 		return
 	}
 	if len(args) != 1 {
