@@ -6,6 +6,13 @@
 #   ARCH=arm64 ./build-android.sh examples/गन्ती.ra np.ratna.ganti   phones only (~7 MB)
 #   ARCH=arm64 ./build-android.sh ../boli np.ratna.boli              a folder app
 #
+# Optional settings:
+#   NAME=बोली          the name under the launcher icon (default: the file or
+#                      folder name)
+#   VERSION=0.1.0.1    the app version: major.minor.patch.code, where code is
+#                      a whole number that must grow with every release
+#                      (Android's versionCode; default 1.0.0.1)
+#
 # The APK lands in build/<app-id>.apk. Install it with:
 #   adb install -r build/np.ratna.ganti.apk
 #
@@ -30,6 +37,7 @@ else
 	src=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 	name=$(basename "$1" .ra)
 fi
+name=${NAME:-$name}
 
 cd "$(dirname "$0")"
 : "${ANDROID_HOME:=$HOME/Library/Android/sdk}"
@@ -90,5 +98,5 @@ GO
 fi
 
 "$GOGIO" -target android -appid "$id" -name "$name" -minsdk 29 \
-	${ARCH:+-arch "$ARCH"} -o "build/$id.apk" "./$dir"
+	${ARCH:+-arch "$ARCH"} ${VERSION:+-version "$VERSION"} -o "build/$id.apk" "./$dir"
 echo "✓ build/$id.apk  ($(du -h "build/$id.apk" | cut -f1))"

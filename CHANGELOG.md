@@ -6,6 +6,10 @@ widgets and modules may still change between minor versions.
 
 ## [Unreleased]
 
+### Added
+- `build-android.sh` takes `NAME=` (the name under the launcher icon) and
+  `VERSION=` (the app version, `major.minor.patch.code`).
+
 ### Changed
 - The बोली app moved to its own repo,
   [bishalramdam/boli](https://github.com/bishalramdam/boli), with its design
